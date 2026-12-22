@@ -10,7 +10,7 @@ services:
       - PRE_TESTS=3                # extra runs, 1/min, before it; best of all is kept (0 = single run)
       # Uncomment and set as needed:
       # - DISPLAY_TZ=Europe/Rome     # IANA zone for labels and day boundaries (default: UTC)
-      # - SPEEDTEST_SERVER_ID=12345  # pin an Ookla server; list nearby: `speedtest -L` in the container
+      # - SPEEDTEST_SERVER_ID=12345,23456,34567  # Ookla server(s), round-robin + failover; list: `speedtest -L`
       # - PORT=8080                  # listening port (default: 8080); keep `ports:` below in sync
     volumes:
       - lightspeed-data:/data      # named volume: inherits uid 1000 ownership from the image

@@ -52,14 +52,47 @@ Each run transfers real data in both directions. On a gigabit line, a run can mo
 
 Default: empty, so Ookla picks a server automatically.
 
-Pinning a server keeps results comparable over time. To list nearby servers:
+One or more Ookla server IDs, separated by commas or spaces:
 
-```bash
-docker exec lightspeed-tracker speedtest -L
+```yaml
+      - SPEEDTEST_SERVER_ID=12345,23456,34567
 ```
 
-Then set it in `compose.yaml`, for example `SPEEDTEST_SERVER_ID=12345`. If the pinned server
-goes offline, tests fail and are logged until you change or remove it.
+With several IDs, the servers are used **round-robin**: each run goes to the next server in
+the list, so a burst spreads its runs across them. If a server fails, the same run moves on
+to the next server right away, trying up to 3 servers. The run only counts as failed if all
+of them fail. Each attempt times out after 120 seconds. Values that aren't numbers are
+ignored, with a warning at startup, and the startup log lists the servers in use.
+
+Pinned servers keep results comparable over time. Three to five servers close to you, ideally
+run by different operators, are a good balance between stability and resilience.
+
+#### Finding server IDs
+
+- **From the container** (recommended): it lists the servers nearest to you, as Ookla sees
+  your connection.
+
+  ```bash
+  docker exec lightspeed-tracker speedtest -L
+  ```
+
+- **Search by city** with Ookla's server API, in a browser or with `curl`. Replace `Rome`
+  with your city. The `id` field is the server ID.
+
+  ```
+  https://www.speedtest.net/api/js/servers?engine=js&search=Rome&https_functional=true&limit=100
+  ```
+
+  ```bash
+  curl -s 'https://www.speedtest.net/api/js/servers?engine=js&search=Rome&https_functional=true&limit=100' \
+    | jq -r '.[] | "\(.id)\t\(.sponsor)\t\(.name)"'
+  ```
+
+To try a server before adding it:
+
+```bash
+docker exec lightspeed-tracker speedtest --accept-license --accept-gdpr -s 12345
+```
 
 ### `PORT`
 

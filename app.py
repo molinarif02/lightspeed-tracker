@@ -27,9 +27,11 @@ Storage policy:
 30-day stats = rolling 7-day buckets back from today (last bucket partial),
                avg of weekly avgs, min of weekly mins, max of weekly maxes.
 """
+import itertools
 import json
 import logging
 import os
+import re
 import sqlite3
 import subprocess
 import threading
@@ -43,7 +45,10 @@ TZ = ZoneInfo(os.environ.get("DISPLAY_TZ", "UTC"))
 DB = os.environ.get("DB_PATH", "/data/lightspeed.db")
 PORT = int(os.environ.get("PORT", "8080"))
 RUN_MINUTE = int(os.environ.get("RUN_MINUTE", "0"))
-SERVER_ID = os.environ.get("SPEEDTEST_SERVER_ID", "").strip()
+# One or more Ookla server IDs, comma- or space-separated; empty = Ookla picks automatically.
+SERVERS = [x for x in re.split(r"[,\s]+", os.environ.get("SPEEDTEST_SERVER_ID", "")) if x]
+MAX_ATTEMPTS = 3      # per run: servers tried in rotation before the run counts as failed
+TEST_TIMEOUT = 120    # seconds per attempt
 METRICS = ("down", "up", "ping")
 KEEP_DAYS = 30        # daily rollups: today + 29 previous days (exactly what the stats use)
 KEEP_RAW_HOURS = 25   # raw results: enough for the 24h chart
@@ -72,20 +77,43 @@ def init_db():
                   "(target INTEGER, ts INTEGER, down REAL, up REAL, ping REAL)")
 
 
-def run_speedtest():
+def run_speedtest(server_id=None):
     cmd = ["speedtest", "--accept-license", "--accept-gdpr", "-f", "json"]
-    if SERVER_ID:
-        cmd += ["-s", SERVER_ID]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    if server_id:
+        cmd += ["-s", server_id]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=TEST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"timed out after {TEST_TIMEOUT}s")
     lines = [l for l in p.stdout.splitlines() if l.lstrip().startswith("{")]
     if p.returncode != 0 or not lines:
         raise RuntimeError((p.stderr or p.stdout).strip() or f"exit {p.returncode}")
     r = json.loads(lines[-1])
+    srv = r.get("server") or {}
     return {
         "down": r["download"]["bandwidth"] * 8 / 1e6,  # bytes/s -> Mbps
         "up": r["upload"]["bandwidth"] * 8 / 1e6,
         "ping": r["ping"]["latency"],
+        "server": f"{srv.get('id', server_id or '?')} {srv.get('name', '')} {srv.get('location', '')}".strip(),
     }
+
+
+_rr = itertools.count()   # round-robin position, shared by all runs
+
+
+def test_once():
+    """One run. With several servers, each attempt takes the next server in rotation, so a
+    failing server is skipped and the next run starts from a different one."""
+    if not SERVERS:
+        return run_speedtest()
+    attempts = min(len(SERVERS), MAX_ATTEMPTS)
+    for i in range(1, attempts + 1):
+        sid = SERVERS[next(_rr) % len(SERVERS)]
+        try:
+            return run_speedtest(sid)
+        except Exception as e:
+            log.warning("server %s failed (attempt %d/%d): %s", sid, i, attempts, e)
+    raise RuntimeError(f"no server answered ({attempts} tried)")
 
 
 def record(ts, res):
@@ -130,15 +158,15 @@ def run_burst(target):
             if wait > 0:
                 time.sleep(wait)
             try:
-                res = run_speedtest()
+                res = test_once()
             except Exception as e:
                 log.error("run %d/%d failed: %s", n, len(slots), e)
                 continue
             with lock, closing(conn()) as c, c:
                 c.execute("INSERT INTO samples VALUES (?,?,?,?,?)",
                           (target, int(time.time()), res["down"], res["up"], res["ping"]))
-            log.info("run %d/%d: down %.1f Mbps, up %.1f Mbps, ping %.1f ms",
-                     n, len(slots), res["down"], res["up"], res["ping"])
+            log.info("run %d/%d: down %.1f Mbps, up %.1f Mbps, ping %.1f ms via %s",
+                     n, len(slots), res["down"], res["up"], res["ping"], res["server"])
 
         with closing(conn()) as c:
             row = c.execute("SELECT COUNT(*) n, MAX(down) down, MAX(up) up, MIN(ping) ping "
@@ -297,6 +325,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     init_db()
+    bad = [x for x in SERVERS if not x.isdigit()]
+    if bad:
+        log.warning("SPEEDTEST_SERVER_ID: ignoring non-numeric value(s) %s", ", ".join(bad))
+        SERVERS[:] = [x for x in SERVERS if x.isdigit()]
+    log.info("servers: %s", (", ".join(SERVERS) + " (round-robin)") if SERVERS else "automatic")
     threading.Thread(target=scheduler, daemon=True).start()
     log.info("listening on :%d, tz %s, tests hourly at minute %02d", PORT, TZ, RUN_MINUTE)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

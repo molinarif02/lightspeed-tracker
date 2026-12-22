@@ -15,10 +15,11 @@ To build locally instead of pulling, use `docker compose up -d --build`.
 Each hour's burst logs one line per run, then the saved result:
 
 ```
-2026-10-30 12:57:24,103 INFO run 1/4: down 897.1 Mbps, up 238.9 Mbps, ping 10.4 ms
-2026-10-30 12:58:23,877 INFO run 2/4: down 912.4 Mbps, up 241.7 Mbps, ping 9.8 ms
-2026-10-30 12:59:24,210 INFO run 3/4: down 905.0 Mbps, up 243.0 Mbps, ping 10.1 ms
-2026-10-30 13:00:23,964 INFO run 4/4: down 889.6 Mbps, up 240.2 Mbps, ping 11.2 ms
+2026-10-30 12:57:24,103 INFO run 1/4: down 897.1 Mbps, up 238.9 Mbps, ping 10.4 ms via 12345 ISP-A Rome
+2026-10-30 12:58:21,402 WARNING server 23456 failed (attempt 1/3): Cannot read from socket
+2026-10-30 12:58:23,877 INFO run 2/4: down 912.4 Mbps, up 241.7 Mbps, ping 9.8 ms via 34567 ISP-C Rome
+2026-10-30 12:59:24,210 INFO run 3/4: down 905.0 Mbps, up 243.0 Mbps, ping 10.1 ms via 12345 ISP-A Rome
+2026-10-30 13:00:23,964 INFO run 4/4: down 889.6 Mbps, up 240.2 Mbps, ping 11.2 ms via 23456 ISP-B Rome
 2026-10-30 13:00:23,970 INFO result (best of 4): down 912.4 Mbps, up 243.0 Mbps, ping 9.8 ms
 ```
 
@@ -120,7 +121,8 @@ speed.lan {
 
 | Symptom | Cause and fix |
 |---|---|
-| `run n/4 failed: ... Cannot read from socket` | No connectivity, or the server is unavailable. Pin another server with `SPEEDTEST_SERVER_ID`. |
+| `server 12345 failed (attempt …)` | That server didn't answer, and the run moved on to the next one. If the same ID keeps failing, remove it from `SPEEDTEST_SERVER_ID`. |
+| `run n/4 failed: no server answered` | Every server tried failed: usually no connectivity. Add more servers to `SPEEDTEST_SERVER_ID`. |
 | `sqlite3.OperationalError: unable to open database file` | `/data` isn't writable by uid 1000. See the storage section in [configuration](configuration.md#storage). |
 | The chart is empty but the tables show data | The browser can't reach `cdn.jsdelivr.net`. The tables still work. |
 | Image build fails at the `curl` step | The Ookla download URL or version changed. Check the [Ookla CLI page](https://www.speedtest.net/apps/cli) and set `OOKLA_VERSION`. |
