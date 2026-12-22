@@ -20,7 +20,7 @@ Everything is one Python process (`app.py`) using only the standard library:
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-- **Scheduler thread**: each hour it runs a burst of `PRE_TESTS + 1` tests, one per minute,
+- **Scheduler thread**: each hour it runs a burst of `PRE_TESTS + 1` tests, `BURST_INTERVAL` seconds apart,
   ending at `RUN_MINUTE` (computed in UTC). Each run calls
   `speedtest --accept-license --accept-gdpr -f json` and stores the parsed values in `samples`.
   After the last run, the best of each metric (highest download, highest upload, lowest ping)

@@ -58,7 +58,8 @@ All settings are environment variables in `compose.yaml`.
 |---|---|---|
 | `DISPLAY_TZ` | `UTC` | IANA time zone used for chart labels and for day boundaries |
 | `RUN_MINUTE` | `0` | Minute past each hour when the result is taken (0–59) |
-| `PRE_TESTS` | `3` | Extra runs, one per minute, before each scheduled run (`0` = single run) |
+| `PRE_TESTS` | `3` | Extra runs before each scheduled run, `BURST_INTERVAL` apart (`0` = single run) |
+| `BURST_INTERVAL` | `60` | Seconds between the runs of a burst (minimum 10) |
 | `SPEEDTEST_SERVER_ID` | *(auto)* | One or more Ookla server IDs, comma-separated; used round-robin with failover |
 | `PORT` | `8080` | Port the web UI listens on inside the container |
 | `DB_PATH` | `/data/lightspeed.db` | SQLite database location |

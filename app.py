@@ -53,7 +53,7 @@ METRICS = ("down", "up", "ping")
 KEEP_DAYS = 30        # daily rollups: today + 29 previous days (exactly what the stats use)
 KEEP_RAW_HOURS = 25   # raw results: enough for the 24h chart
 PRE_TESTS = max(0, int(os.environ.get("PRE_TESTS", "3")))  # extra runs before each scheduled one
-BURST_INTERVAL = 60   # seconds between runs in a burst
+BURST_INTERVAL = max(10, int(os.environ.get("BURST_INTERVAL", "60")))  # seconds between runs in a burst
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("lightspeed")
@@ -330,6 +330,9 @@ if __name__ == "__main__":
         log.warning("SPEEDTEST_SERVER_ID: ignoring non-numeric value(s) %s", ", ".join(bad))
         SERVERS[:] = [x for x in SERVERS if x.isdigit()]
     log.info("servers: %s", (", ".join(SERVERS) + " (round-robin)") if SERVERS else "automatic")
+    if PRE_TESTS * BURST_INTERVAL >= 3600:
+        raise SystemExit(f"PRE_TESTS ({PRE_TESTS}) x BURST_INTERVAL ({BURST_INTERVAL}s) must be under an hour")
+    log.info("burst: %d run(s), %ds apart", PRE_TESTS + 1, BURST_INTERVAL)
     threading.Thread(target=scheduler, daemon=True).start()
     log.info("listening on :%d, tz %s, tests hourly at minute %02d", PORT, TZ, RUN_MINUTE)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

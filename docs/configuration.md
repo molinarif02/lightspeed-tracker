@@ -36,17 +36,31 @@ the next scheduled burst is less than about 10 minutes away.
 
 Default: `3`
 
-The number of extra runs before each scheduled run, one per minute. With the default and
-`RUN_MINUTE=0`, tests run at `:57`, `:58`, `:59` and `:00`. The hourly result is the best
+The number of extra runs before each scheduled run, `BURST_INTERVAL` seconds apart (one
+per minute by default). With the defaults and `RUN_MINUTE=0`, tests run at `:57`, `:58`,
+`:59` and `:00`. The hourly result is the best
 value of each metric across all successful runs: highest download, highest upload and
 lowest ping. Set it to `0` for a single run per hour.
 
-If a run takes longer than a minute, the next one starts as soon as it finishes instead of
+If a run takes longer than the interval, the next one starts as soon as it finishes instead of
 overlapping. If the container starts during a burst window, the missed runs happen right away.
 
 Each run transfers real data in both directions. On a gigabit line, a run can move around
 1–1.5 GB, so the default of 4 runs per hour adds up to several TB a month. Lower
 `PRE_TESTS` if your connection has a data cap.
+
+### `BURST_INTERVAL`
+
+Default: `60`
+
+Seconds between the runs of a burst; the minimum is `10`. The burst still ends at
+`RUN_MINUTE`, so it starts `PRE_TESTS × BURST_INTERVAL` seconds earlier: with
+`PRE_TESTS=3`, `BURST_INTERVAL=150` and `RUN_MINUTE=0`, tests run at `:52:30`, `:55`,
+`:57:30` and `:00`. `PRE_TESTS × BURST_INTERVAL` must stay under an hour, or the
+container exits at startup.
+
+Raise it if Ookla answers some runs with "Limit reached: Too many requests received":
+that limit counts requests from your connection, whichever server they go to.
 
 ### `SPEEDTEST_SERVER_ID`
 

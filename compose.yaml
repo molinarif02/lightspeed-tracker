@@ -7,8 +7,9 @@ services:
     container_name: lightspeed-tracker
     environment:
       - RUN_MINUTE=0               # minute past each hour the result is taken
-      - PRE_TESTS=3                # extra runs, 1/min, before it; best of all is kept (0 = single run)
+      - PRE_TESTS=3                # extra runs before it; best of all is kept (0 = single run)
       # Uncomment and set as needed:
+      # - BURST_INTERVAL=60          # seconds between runs; raise it if Ookla says "Limit reached"
       # - DISPLAY_TZ=Europe/Rome     # IANA zone for labels and day boundaries (default: UTC)
       # - SPEEDTEST_SERVER_ID=12345,23456,34567  # Ookla server(s), round-robin + failover; list: `speedtest -L`
       # - PORT=8080                  # listening port (default: 8080); keep `ports:` below in sync
